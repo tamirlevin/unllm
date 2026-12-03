@@ -1,0 +1,13 @@
+Detected matmul mode: FAST_Q8=1 (Q8_0xQ8_0)
+fast_expf_avx2   max_rel_err = 1.394e-07  (target < 1e-6)
+fast_sincosf sin max_abs_err = 2.940e-08  (target < 1e-6)
+fast_sincosf cos max_abs_err = 2.928e-08  (target < 1e-6)
+init_rope_freqs  max_abs_err = 4.366e-14  (target < 1e-12)
+rmsnorm_avx2     max_abs_err = 2.056e-07  (target < 1e-6)
+silu_mul_avx2    max_rel_err = 6.774e-08  (target < 1e-6)
+matmul_q8_0 v1   max_abs_err = 1.907e-06  (target < 1e-5, vs FP32=1.273e-01)
+matmul_q8_0 v2   max_abs_err = 1.669e-06  (target < 1e-5, vs FP32=1.273e-01)
+matmul_q4_0 v2   max_abs_err = 1.907e-06  (target < 1e-4, vs FP32=1.135e-01)
+dequant_q4_0 v2  max_abs_err = 0.000e+00  (target < 1e-6)
+
+ALL PURE-ASM MATH & SIMD KERNEL UNIT TESTS PASSED!

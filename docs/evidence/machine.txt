@@ -1,0 +1,31 @@
+Captured: 2026-12-01T10:11:23Z
+
+== System ==
+Linux omarchy13 7.2.15-4-omarchy #1 SMP PREEMPT_DYNAMIC Sun, 22 Nov 2026 15:33:45 +0000 x86_64 GNU/Linux
+NAME="Omarchy"
+PRETTY_NAME="Omarchy"
+ID=omarchy
+ID_LIKE=arch
+BUILD_ID="4.5.0"
+VERSION_ID="4.5.0"
+
+== CPU ==
+model name	: Intel(R) Core(TM) i7-4771 CPU @ 3.50GHz
+
+== RAM ==
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi        17Gi       4.6Gi       374Mi        11Gi        13Gi
+Swap:           62Gi          0B        62Gi
+
+== KVM ==
+crw-rw-rw- 1 root kvm 10, 232 Dec  1 21:06 /dev/kvm
+
+== Tools ==
+NASM version 3.02 compiled on Jun 30 2026
+GNU ld (GNU Binutils) 2.47
+QEMU emulator version 11.1.2
+Python 3.14.8
+numpy 2.5.4
+
+== Repo ==
+Evidence captured from the development tree; see git history for the exact commit.

@@ -1,0 +1,15 @@
+qemu-system-x86_64: -mon chardev=s0: warning: '-mon' is deprecated, use '-object' with 'monitor-hmp' or 'monitor-qmp' types instead
+
+==============================================================================
+  asm-llm OS v2.0 | Bare-Metal Qwen3-4B in 100% Pure x86-64 Assembly
+==============================================================================
+  CPU   : Intel(R) Core(TM) i7-4771 CPU @ 3.50GH (AVX2+FMA, 3515 MHz)
+  SMP   : 4/4 x86-64 cores online (APIC INIT-SIPI-SIPI, lock-free)
+  RAM   : 3071 MiB | Arena: 578 MiB | Boot: 86.54 ms
+  Model : Qwen3-4B Q4_0 (2168 MiB @ 0x10000000, 36L, ctx=2048)
+==============================================================================
+Prompt: Hello
+Hello! How can I assist you today
+[asm-llm-os] prefill: 13 tok in 1511.27 ms (8.60 tok/s)
+[asm-llm-os] decode : 8 tok in 865.83 ms (8.08 tok/s, cores=4) ctx=23/2048
+[asm-llm-os] boot   : ready 86.54 ms | boot->1st-tok 1613.99 ms

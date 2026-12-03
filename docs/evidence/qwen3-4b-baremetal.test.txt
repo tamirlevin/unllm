@@ -1,0 +1,33 @@
+CMD: /usr/bin/qemu-system-x86_64 -enable-kvm -cpu host -m 3G -smp 4 -kernel build/asm-llm-os.elf -initrd /home/tamir/Projects/llm.asm/build/model_stub.bin -device loader,file=/home/tamir/Projects/llm.asm/models/qwen3-4b-q4_0.asmbin,addr=268435456 -append prompt="Hello" max_tokens=8 think=0 shutdown=1 model_addr=268435456 model_size=2273286336 -display none -no-reboot -chardev stdio,id=s0,mux=on,signal=off -serial chardev:s0 -mon chardev=s0 -device isa-debug-exit,iobase=0x501,iosize=0x02
+qemu-system-x86_64: -mon chardev=s0: warning: '-mon' is deprecated, use '-object' with 'monitor-hmp' or 'monitor-qmp' types instead
+
+==============================================================================
+  asm-llm OS v2.0 | Bare-Metal Qwen3-4B in 100% Pure x86-64 Assembly
+==============================================================================
+  CPU   : Intel(R) Core(TM) i7-4771 CPU @ 3.50GH (AVX2+FMA, 3515 MHz)
+  SMP   : 4/4 x86-64 cores online (APIC INIT-SIPI-SIPI, lock-free)
+  RAM   : 3071 MiB | Arena: 578 MiB | Boot: 86.54 ms
+  Model : Qwen3-4B Q4_0 (2168 MiB @ 0x10000000, 36L, ctx=2048)
+==============================================================================
+Prompt: Hello
+Hello! How can I assist you today
+[asm-llm-os] prefill: 13 tok in 1511.27 ms (8.60 tok/s)
+[asm-llm-os] decode : 8 tok in 865.83 ms (8.08 tok/s, cores=4) ctx=23/2048
+[asm-llm-os] boot   : ready 86.54 ms | boot->1st-tok 1613.99 ms
+[test] PASS: reached end of generation within 240s
+[test] PASS: banner has `Model : Qwen3-<N>B Q8_0 (<MiB> MiB @ <addr>, <L>L, ctx=<N>)`
+[test] banner: model=Qwen3-4B size=2168 MiB layers=36 ctx=2048
+[test] PASS: banner model is Qwen3-4B (got Qwen3-4B)
+[test] PASS: banner has a CPU line
+[test] cpu: Intel(R) Core(TM) i7-4771 CPU @ 3.50GH (AVX2+FMA, 3515 MHz)
+[test] PASS: CPU line reports AVX2
+[test] PASS: all 4 cores online
+[test] reply: 'Hello! How can I assist you today'
+[test] PASS: model produced a non-empty reply
+[test] PASS: prefill stats line present
+[test] PASS: decode stats line present
+[test] prefill: 13 tok, 8.60 tok/s
+[test] decode : 8 tok, 8.08 tok/s, cores=4
+[test] PASS: decoded 1..8 tokens (got 8)
+[test] elapsed=4.2s qemu_exit=0
+[test] RESULT: OK
