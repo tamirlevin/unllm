@@ -305,6 +305,15 @@ class BareMetalUseCaseTests(unittest.TestCase):
             if os.path.exists(script):
                 os.unlink(script)
 
+    def test_turn_timeout_refuses_session_reuse(self):
+        with bai.BareMetalSession(smp=self.smp) as vm:
+            vm.timeout = 0
+            with self.assertRaises(TimeoutError):
+                vm.ask("Tell me a story.")
+            self.assertIsNotNone(vm.proc.poll(), "Timed-out QEMU should be reaped")
+            with self.assertRaisesRegex(RuntimeError, "lost synchronization"):
+                vm.ask("Do not consume output left over from the previous turn.")
+
     @unittest.skipUnless(
         os.environ.get("BARE_METAL_SLOW"),
         "set BARE_METAL_SLOW=1 to run the 2048-token map-reduce test",

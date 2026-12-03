@@ -39,7 +39,7 @@ Welcome! This repository (`unllm`) is designed so **any coding agent or model** 
   - *Problem 2 (Audit #10):* In `scripts/export_weights.py` (`export_model`), if `not tie_emb`, raise `SystemExit("Untied lm_head models require .asmbin HDR_OFF_LM_HEAD support (Track B)")` instead of silently omitting `lm_head.weight`.
   - *Verify:* `python3 scripts/test_math.py build/test_math`
 
-- [ ] **Unit A1.4 — Harden `02-baremetal-os/usecase/baremetal_ai.py` & Add `mcp_server.py`:**
+- [x] **Unit A1.4 — Harden `02-baremetal-os/usecase/baremetal_ai.py` & Add `mcp_server.py`:**
   - *Problem (Audit #11):* In `BareMetalSession`, if a call times out in `_read_until`, set `self._dirty = True` and auto-restart or refuse reuse so stale tokens don't leak into the next turn.
   - Create `02-baremetal-os/usecase/mcp_server.py`: a zero-dependency Python JSON-RPC 2.0 stdio MCP server exposing `unllm_baremetal_ask`, `unllm_baremetal_triage`, `unllm_baremetal_status`, and `unllm_baremetal_reset` (guarded by a threading lock, defaulting to `models/qwen3-4b-q4_0.asmbin` with `3G` RAM or `models/qwen3-0.6b-q8_0.asmbin` with `2G` RAM).
   - Register the MCP server with OpenCode (`opencode mcp add unllm-baremetal ...`).

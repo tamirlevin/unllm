@@ -289,12 +289,15 @@ class BareMetalSession:
         self.timeout = timeout
         self.proc: Optional[subprocess.Popen] = None
         self._buf = b""
+        self._dirty = False
         self.boot_ms = 0.0
         self.smp_online = 0
         self.smp_total = 0
         self.model_name = ""
 
     def __enter__(self) -> "BareMetalSession":
+        if self.proc is not None and self.proc.poll() is None:
+            raise RuntimeError("Bare-metal session is already running")
         for p in (self.kernel, self.model):
             if not Path(p).is_file():
                 raise FileNotFoundError(f"Missing required artifact: {p}")
@@ -317,6 +320,8 @@ class BareMetalSession:
             stderr=subprocess.STDOUT,
             bufsize=0,
         )
+        self._buf = b""
+        self._dirty = False
         try:
             banner_bytes = self._read_until(b"asm-llm> ")
         except BaseException:
@@ -345,6 +350,7 @@ class BareMetalSession:
         while marker not in self._buf:
             rem = deadline - time.monotonic()
             if rem <= 0:
+                self._dirty = True
                 tail = self._buf[-600:].decode("utf-8", errors="replace")
                 raise TimeoutError(f"Timed out waiting for {marker!r}; tail:\n{tail}")
             r, _, _ = select.select([self.proc.stdout], [], [], min(rem, 0.25))
@@ -356,15 +362,22 @@ class BareMetalSession:
         if marker in self._buf:
             head, self._buf = self._buf.split(marker, 1)
             return head
-        out = self._buf
-        self._buf = b""
-        return out
+        self._dirty = True
+        raise EOFError(f"QEMU closed its output before {marker!r}")
 
     def _send_raw_command(self, line: str) -> str:
-        assert self.proc is not None and self.proc.stdin is not None
-        self.proc.stdin.write((line + "\n").encode("utf-8"))
-        self.proc.stdin.flush()
-        raw = self._read_until(b"asm-llm> ")
+        if self._dirty:
+            raise RuntimeError("Bare-metal serial session lost synchronization; start a new session")
+        if self.proc is None or self.proc.poll() is not None or self.proc.stdin is None:
+            raise RuntimeError("Bare-metal session is not running")
+        try:
+            self.proc.stdin.write((line + "\n").encode("utf-8"))
+            self.proc.stdin.flush()
+            raw = self._read_until(b"asm-llm> ")
+        except (EOFError, OSError):
+            self._dirty = True
+            self._terminate()
+            raise
         return raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
     def clear(self) -> str:
