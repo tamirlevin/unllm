@@ -71,3 +71,44 @@ python3 scripts/fleet_doctor.py
 ```
 
 Set `UNLLM_NODE_A_URL` too if running a separate OpenAI-compatible server on A. Leave it unset when testing the bare-metal VM directly. The doctor reports the local KVM and kernel separately; `--require-all` requires all three HTTP endpoints, local KVM and an active Tailscale connection. `--json` emits the same health information for scripts.
+
+## Run the gateway on Node A
+
+Install stable Rust with Cargo. Build from the repository root:
+
+```sh
+cargo build --locked --release
+make os
+target/release/unllm fleet
+target/release/unllm serve --port 18080
+```
+
+With `UNLLM_NODE_A_URL` unset, the gateway uses the locally built x86 guest and prefers the 4B model when its `.asmbin` is present. `ASM_LLM_MODEL`, `ASM_LLM_RAM`, and `ASM_LLM_SMP` can override the local setup. The gateway binds `127.0.0.1`; it can route to either configured tailnet server from there.
+
+Use `curl http://127.0.0.1:18080/v1/models` to see IDs such as `A/baremetal-4b` and `B/<upstream-model-id>`. Configure a custom OpenCode provider by adding the following to the existing `opencode.json` and listing the exact IDs returned for your machines:
+
+```json
+{
+  "providers": {
+    "unllm": {
+      "name": "unllm fleet",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:18080/v1" },
+      "models": {
+        "B/REPLACE_WITH_ID_FROM_LLAMA_SERVER": { "name": "2020 iMac" }
+      }
+    }
+  }
+}
+```
+
+The local bare-metal HTTP model accepts text-only chat with a 1,000-byte assembled prompt and returns its streamed response after generation finishes. For interactive work in OpenCode, the project also registers the bare-metal MCP tools; use an HTTP node for OpenAI tool-calling features supported by that node.
+
+To compare plain inference with sandboxed Python execution on Node A, install `bubblewrap`, `python3`, and `prlimit` (usually in `util-linux`). Run:
+
+```sh
+target/release/unllm duel --branches 3 \
+  --prompt 'What is the sum of the squares from 1 to 50 inclusive?'
+```
+
+The duel rotates candidates over available nodes. With a single endpoint it repeats that endpoint, so agreement can reflect a shared model error. Compare the two printed results against a known answer when benchmarking.

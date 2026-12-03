@@ -84,7 +84,7 @@ pub extern "C" fn rust_kernel_main(mb_magic: u32, mb_info_phys: u64) {
 
 ---
 
-## 4. Async Concurrency in `unllm-host` (`tokio::select!` for `Cortheon-Lite` Early Abort)
+## 4. Async Concurrency in `unllm-host` (`FuturesUnordered` for Early Abort)
 
 In Track A (`crates/unllm-host`), we run on Linux/macOS and want to fire **4 parallel solving requests** across your 3 machines over Tailscale, and **cancel the slower ones the instant 2 scripts agree on the verified answer**.
 
@@ -92,21 +92,18 @@ In C or assembly, writing a non-blocking epoll state machine that races 4 HTTP s
 
 In Rust with `tokio`, it is ~25 lines of readable code that compiles down to a single state-machine struct on the stack:
 ```rust
-// Fire B=4 candidate streams concurrently across your Tailscale fleet
-let mut tasks = FuturesUnordered::new();
-for (slot_id, endpoint) in fleet_endpoints.iter().enumerate() {
-    tasks.push(solve_and_verify_in_sandbox(slot_id, endpoint, prompt));
+// Simplified from crates/unllm-host/src/duel.rs.
+let mut pending = FuturesUnordered::new();
+for target in targets {
+    pending.push(candidate(client, target, problem, branch));
 }
-
-// Stream results as each machine finishes; abort remaining tasks as soon as 2 agree!
-while let Some(result) = tasks.next().await {
-    if let Ok(verified_answer) = result {
-        *votes.entry(verified_answer.clone()).or_insert(0) += 1;
-        if votes[&verified_answer] >= 2 {
-            // Dropping `tasks` immediately closes the TCP sockets to the slower machines!
-            return Ok(verified_answer);
-        }
+while let Some(result) = pending.next().await {
+    let Ok(answer) = result else { continue };
+    let count = votes.entry(answer.clone()).or_insert(0);
+    *count += 1;
+    if *count == 2 {
+        return Ok(answer);
     }
 }
 ```
-When `tasks` goes out of scope on `return`, Rust's deterministic destructor (`Drop`) immediately closes the remaining HTTP sockets and reaps any running child sandboxes—zero leaked file descriptors, zero orphan processes!
+Returning drops `pending` and all of its in-flight futures. This cancels the client side of pending HTTP requests; whether the remote server stops inference depends on that server. Tokio's `kill_on_drop` handles child sandbox cancellation. The local launcher also kills its process group so cancellation reaches the QEMU process started by Python.

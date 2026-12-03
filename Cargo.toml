@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/unllm-host"]
+resolver = "3"

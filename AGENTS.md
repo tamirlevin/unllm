@@ -56,7 +56,7 @@ Welcome! This repository (`unllm`) is designed so **any coding agent or model** 
 
 ### Milestone A3: Rust `unllm` Gateway & `Cortheon-Lite` Execution-Verified Consensus (`crates/unllm-host`)
 
-- [ ] **Unit A3.1 — Scaffold `Cargo.toml` and `crates/unllm-host`:**
+- [x] **Unit A3.1 — Scaffold `Cargo.toml` and `crates/unllm-host`:**
   - Build a clean standard Rust CLI (`unllm`) with subcommands:
     - `unllm fleet`: Prints live latency, model, and hardware table across the 3 machines.
     - `unllm duel --prompt "..."`: Runs **Single-Shot Vanilla** vs. **Cortheon-Lite Execution Consensus** ($B=2..4$ parallel code/PAL streams across the fleet, executed inside Linux `bwrap --unshare-all --ro-bind /usr /usr ...`, early-aborting remaining streams as soon as 2 scripts agree on the verified output, with 1-turn inline TIR traceback repair on error!).

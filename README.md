@@ -35,3 +35,4 @@ Starting from our verified **26,716-byte bare-metal `Qwen3-4B Q4_0` OS** (`llm.a
 1. Read **[`AGENTS.md`](AGENTS.md)** for the bite-sized execution checklist (`Milestone A1` $\rightarrow$ `A4`).
 2. Read **[`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md)** for the complete 11-point code audit and architectural diagrams.
 3. Read **[`docs/RUST_FOR_8088_VETERANS.md`](docs/RUST_FOR_8088_VETERANS.md)** for the assembly-to-Rust mapping guide.
+4. See **[`docs/FLEET_SETUP.md`](docs/FLEET_SETUP.md)** to bring the other machines online and run the gateway.
