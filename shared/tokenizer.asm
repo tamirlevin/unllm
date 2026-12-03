@@ -23,6 +23,9 @@ global tok_write_stdout
 ; ----------------------------------------------------------------------------
 ; uint64 tok_encode_bpe(const uint8 *text, uint64 len, uint32 *out_toks, uint64 max_toks)
 ; rdi = text, rsi = len, rdx = out_toks, rcx = max_toks -> rax = n_tokens
+; out_toks also holds the initial one-token-per-byte mapping. Pass max_toks
+; >= len (UTF-8 bytes) to encode the whole input; otherwise only the first
+; max_toks bytes are considered, even if BPE could merge them into fewer tokens.
 ; ----------------------------------------------------------------------------
 tok_encode_bpe:
     push    rbx

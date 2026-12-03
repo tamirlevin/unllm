@@ -190,20 +190,24 @@ mem_init:
     jbe     .fb_c1
     mov     rax, r9
 .fb_c1:
+    cmp     rax, r8
+    jbe     .fb_above
     mov     rcx, rax
     sub     rcx, r8
     mov     r15, rcx
     mov     [rel g_heap_base], r8
     mov     [rel g_heap_end], rax
 .fb_above:
-    cmp     r9, r13
+    cmp     r13, r8
+    cmova   r8, r13                    ; start = max(min_floor, mod_end)
+    cmp     r9, r8
     jbe     .mmap_done
     mov     rcx, r9
-    sub     rcx, r13
+    sub     rcx, r8
     cmp     rcx, r15
     jbe     .mmap_done
     mov     r15, rcx
-    mov     [rel g_heap_base], r13
+    mov     [rel g_heap_base], r8
     mov     [rel g_heap_end], r9
 
 .mmap_done:
