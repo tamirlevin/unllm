@@ -67,6 +67,7 @@ Welcome! This repository (`unllm`) is designed so **any coding agent or model** 
 ### Milestone A4: The "Old Hardware, New Life" Benchmark Showcase
 
 - [ ] **Unit A4.1 — Run & Record Fleet Benchmarks (`docs/FLEET_BENCHMARKS.md`):**
+  - Local KVM and single-node duel results are recorded in [`docs/FLEET_BENCHMARKS.md`](docs/FLEET_BENCHMARKS.md). The remote measurements are pending bring-up.
   - Record reproducible side-by-side numbers for:
     1. 26 KB Bare-Metal Unikernel (`Qwen3-4B Q4_0`) on 2019 iMac (`KVM`) vs 2020 iMac (`HVF`).
     2. `Inkling-2-Mini` across the fleet.

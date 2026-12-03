@@ -23,13 +23,20 @@ The 2019 Intel iMac is Node A. The 2020 Intel macOS iMac is Node B; the 2021 M1 
 
    Models are kept outside Git. Copy the `.asmbin` files privately from Node A for x86 guest testing, and download GGUF files separately for native inference. Put them in `models/` or link that directory to your local model store.
 
-3. Install a native `llama-server` build that supports the Inkling-2-Mini GGUF architecture, following the model card for the required upstream version or fork. On the 2020 iMac, start with the model's `UD-IQ4_XS` quant and CPU inference. On the M1 Pro, use the runtime and acceleration supported on native Omarchy M; verify the device in `llama-server --list-devices` and the startup log before recording accelerated results. Start with a smaller quant such as `IQ2_XXS`, or a smaller model if memory is tight.
+3. Install a native `llama-server` build that supports Inkling-2-Mini. Unsloth's [Inkling guide](https://unsloth.ai/docs/models/inkling-2-mini) recommends [b12649-mix-c7059d6](https://github.com/unslothai/llama.cpp/releases/tag/b12649-mix-c7059d6); use the macOS x64 archive on B and choose the native ARM64 archive matching `uname -s` on C. Keep `llama-server` and its bundled libraries together on extraction. Start with CPU inference on B. On the M1 Pro, confirm the actual backend in `llama-server --list-devices` and the startup log before recording accelerated results.
 
-   On each machine, substitute its own Tailscale IP and the path to its GGUF. Start with a modest context size; raise it after confirming the model loads without excessive memory pressure.
+   Download the [text model GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) (the projector and draft model are optional). With the Hugging Face CLI installed, run the following on B and use `UD-IQ2_XXS` instead on C:
 
    ```sh
-   llama-server --host "$(tailscale ip -4)" --port 8080 \
-     --model models/REPLACE_WITH_YOUR_MODEL.gguf --ctx-size 4096
+   quant=UD-IQ4_XS
+   hf download unsloth/Inkling-2-Mini-GGUF "Inkling-2-Mini-$quant.gguf" --local-dir models
+   ```
+
+   On each machine, substitute its own Tailscale IP and use the same `quant` as above. Start with a modest context size; raise it after confirming the model loads without excessive memory pressure.
+
+   ```sh
+   llama-server --host REPLACE_WITH_TAILNET_IPV4 --port 8080 \
+     --model "models/Inkling-2-Mini-$quant.gguf" --ctx-size 4096
    ```
 
    Keep this listener on the tailnet IP and restrict who can reach port 8080 using your tailnet policy. From Node A, verify both `/v1/models` and a small completion:
