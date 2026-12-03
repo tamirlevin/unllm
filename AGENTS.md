@@ -48,8 +48,9 @@ Welcome! This repository (`unllm`) is designed so **any coding agent or model** 
 
 ### Milestone A2: Tailscale 3-Machine Fleet Bring-Up
 
-- [ ] **Unit A2.1 — Fleet Discovery & Health Script (`scripts/fleet_doctor.py`):**
+- [x] **Unit A2.1 — Fleet Discovery & Health Script (`scripts/fleet_doctor.py`):**
   - Checks local KVM + `build/asm-llm-os.elf`, checks Tailscale status (`tailscale status --json`), and probes configured fleet endpoints (Node A: 2019 iMac 32GB Bare-Metal / Linux, Node B: 2020 iMac 64GB macOS `hvf` / `llama-server` `Inkling-2-Mini`, Node C: 2021 M1 Pro 16GB Omarchy M Vulkan `llama-server`).
+  - See [`docs/FLEET_SETUP.md`](docs/FLEET_SETUP.md) to bring the remote nodes online.
 
 ---
 
