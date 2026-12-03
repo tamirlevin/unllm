@@ -72,6 +72,7 @@ kernel_main:
     push    r13
     push    r14
     push    r15
+    sub     rsp, 8                      ; align stack before nested calls
 
     ; 1. Early hardware init: COM1 Serial + Color VGA + PIT/RDTSC Timer
     call    serial_init
@@ -585,6 +586,8 @@ run_inference:
     je      .decode_done
     cmp     r14, [rbp + CTX_EOS_2]
     je      .decode_done
+    cmp     r13, [rbp + CTX_MAX_SEQ]
+    jae     .decode_done
 
     mov     rax, [rbp + CTX_BUF_GEN]
     mov     [rax + r15*4], r14d
@@ -595,8 +598,6 @@ run_inference:
 
     cmp     r15, rbx
     jae     .decode_done_unfed
-    cmp     r13, [rbp + CTX_MAX_SEQ]
-    jae     .decode_done
 
     mov     rdi, r14
     mov     rsi, r13
@@ -1318,6 +1319,9 @@ parse_cmdline:
     jz      .chk_ctx
     lea     rdi, [rel cmd_val_buf]
     call    parse_u64
+    mov     ecx, MAX_GEN_TOKENS
+    cmp     rax, rcx
+    cmova   rax, rcx
     mov     [rel opt_max_tok], rax
     jmp     .tok_lp
 

@@ -24,7 +24,7 @@ Welcome! This repository (`unllm`) is designed so **any coding agent or model** 
 
 ### Milestone A1: Baseline Assembly Fixes & Local Bare-Metal MCP Server (Machine A)
 
-- [ ] **Unit A1.1 — Fix `02-baremetal-os/kernel.asm` Stack Alignment & `max_tokens` Clamp:**
+- [x] **Unit A1.1 — Fix `02-baremetal-os/kernel.asm` Stack Alignment & `max_tokens` Clamp:**
   - *Problem 1 (Audit #1):* `kernel_main` (`02-baremetal-os/kernel.asm:68-74`) enters with `rsp % 16 == 8` (from `call kernel_main` in `boot.asm:182`) and pushes 6 registers (48 bytes), leaving `rsp % 16 == 8` on every nested `call`. Add `sub rsp, 8` right after the 6 pushes in `kernel_main` (it never returns, so no matching `add rsp, 8` is needed).
   - *Problem 2 (Audit #9):* In `02-baremetal-os/kernel.asm` (`.chk_max_tok` around line 1313), clamp `rax` to `MAX_GEN_TOKENS` (`8192`) just like `01-qwen3-inference/main.asm:113-115` (`mov ecx, MAX_GEN_TOKENS; cmp rax, rcx; cmova rax, rcx`), and in `.decode_lp` (`kernel.asm:589-599`), check `cmp r13, [rbp + CTX_MAX_SEQ]; jae .decode_done` *before* writing `mov [rax + r15*4], r14d` into `CTX_BUF_GEN`.
   - *Verify:* `make all && python3 scripts/test_qemu_boot.py gen --model models/qwen3-0.6b-q8_0.asmbin --expect-model Qwen3-0.6B --accel kvm`
