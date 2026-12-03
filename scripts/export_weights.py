@@ -131,12 +131,14 @@ def quantize_matrix_q4_0_row_split(w: np.ndarray) -> bytes:
     assert K % 32 == 0, f"K={K} must be a multiple of 32"
     nb = K // 32
     blocks = w.reshape(M, nb, 32).astype(np.float32, copy=False)
-    amax = np.max(np.abs(blocks), axis=2)  # [M, nb]
-    scale_f32 = np.where(amax > 0.0, amax / np.float32(8.0), np.float32(0.0)).astype(np.float32)
+    max_index = np.argmax(np.abs(blocks), axis=2, keepdims=True)
+    signed_max = np.take_along_axis(blocks, max_index, axis=2)[:, :, 0]
+    # GGML uses a signed scale so the largest magnitude maps to -8.
+    scale_f32 = np.where(signed_max != 0.0, signed_max / np.float32(-8.0), np.float32(0.0))
     scale_f16 = scale_f32.astype(np.float16)
-    scale_eff = scale_f16.astype(np.float32)
-    inv_scale = np.where(scale_eff > 0.0, np.float32(1.0) / scale_eff, np.float32(0.0)).astype(np.float32)
-    q = np.clip(np.rint(blocks * inv_scale[:, :, None]), -8, 7).astype(np.int8)
+    divisor = scale_f32[:, :, None]
+    scaled = np.divide(blocks, divisor, out=np.zeros_like(blocks), where=divisor != 0)
+    q = np.clip(np.floor(scaled + np.float32(0.5)), -8, 7).astype(np.int8)
 
     # Store q + 8 so the nibble is the unsigned 4-bit offset form (0..15);
     # the kernel reconstructs the signed value as nibble - 8 (GGML Q4_0 style).
@@ -266,6 +268,8 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
     version = VERSION_V2 if use_fp16 else VERSION_V1
     with open(os.path.join(model_dir, "config.json"), "r") as f:
         cfg = json.load(f)
+    if not cfg.get("tie_word_embeddings", True):
+        raise SystemExit("Untied lm_head models require .asmbin HDR_OFF_LM_HEAD support (Track B)")
 
     dim = int(cfg["hidden_size"])
     hidden_dim = int(cfg["intermediate_size"])
@@ -276,8 +280,6 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
     vocab_size = int(cfg["vocab_size"])
     rms_norm_eps = float(cfg["rms_norm_eps"])
     rope_theta = float(cfg["rope_theta"])
-    tie_emb = bool(cfg.get("tie_word_embeddings", True))
-
     st_path = os.path.join(model_dir, "model.safetensors")
     tok_path = os.path.join(model_dir, "tokenizer.json")
     hdr, data_offset = load_safetensors_header(st_path)
@@ -297,7 +299,7 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
         off_embed = pad64(out)
         emb = read_tensor_f32(sf, hdr, data_offset, "model.embed_tokens.weight")
         assert emb.shape == (vocab_size, dim), f"Unexpected embed shape {emb.shape}"
-        if "lm_head.weight" in hdr and tie_emb:
+        if "lm_head.weight" in hdr:
             lmh = read_tensor_f32(sf, hdr, data_offset, "lm_head.weight")
             max_diff = float(np.max(np.abs(emb - lmh)))
             assert max_diff == 0.0, f"tie_word_embeddings=True but diff={max_diff}"
@@ -364,7 +366,7 @@ def export_model(model_dir: str, out_path: str, max_seq_len: int = 4096, scale_d
         file_size = pad64(out)
 
         # Write 128-byte header
-        flags = (FLAG_TIED_EMB if tie_emb else 0) | FLAG_QK_NORM | (FLAG_FP16_SCALES if use_fp16 else 0)
+        flags = FLAG_TIED_EMB | FLAG_QK_NORM | (FLAG_FP16_SCALES if use_fp16 else 0)
         if quant == "q4_0":
             flags |= FLAG_Q4_0
         eos_1 = 151645  # <|im_end|>
