@@ -36,17 +36,18 @@ The 2019 Intel iMac is Node A. The 2020 Intel macOS iMac is Node B; the 2021 M1 
 
    ```sh
    llama-server --host REPLACE_WITH_TAILNET_IPV4 --port 8080 \
-     --model "models/Inkling-2-Mini-$quant.gguf" --ctx-size 4096
+     --model "models/Inkling-2-Mini-$quant.gguf" --ctx-size 4096 \
+     --reasoning-budget 0
    ```
 
-   Keep this listener on the tailnet IP and restrict who can reach port 8080 using your tailnet policy. From Node A, verify both `/v1/models` and a small completion:
+   Keep this listener on the tailnet IP and restrict who can reach port 8080 using your tailnet policy. Remove `--reasoning-budget 0` after the smoke test if you want reasoning enabled. From Node A, verify both `/v1/models` and a small completion:
 
    ```sh
    url=http://REPLACE_WITH_TAILNET_NAME:8080/v1
    curl --fail-with-body "$url/models"
    curl --fail-with-body "$url/chat/completions" \
      -H 'Content-Type: application/json' \
-     -d '{"model":"REPLACE_WITH_ID_FROM_MODELS","messages":[{"role":"user","content":"Reply with only OK."}],"max_tokens":8}'
+     -d '{"model":"REPLACE_WITH_ID_FROM_MODELS","messages":[{"role":"user","content":"Reply with only OK."}],"max_tokens":64}'
    ```
 
 ## Optional x86 guest on the 2020 Intel iMac

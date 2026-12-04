@@ -40,9 +40,11 @@ llama-bench -m models/Inkling-2-Mini-UD-IQ2_XXS.gguf \
 
 | Node | Runtime / backend | Prefill pp128 (tok/s) | Decode tg64 (tok/s) |
 | --- | --- | ---: | ---: |
-| A | CPU / Haswell | — | — |
+| A | Unsloth llama.cpp build 12649 (`189f431bf`), Haswell CPU, 0 GPU layers | 13.59 ± 0.20 | 4.77 ± 0.24 |
 | B | Pending | — | — |
 | C | Pending | — | — |
+
+Node A figures are mean ± sample standard deviation over three passes, with F16 K/V. The GGUF is 8,486,237,632 bytes; its SHA-256 is `2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544`. A separate `llama-server` run also returned `OK` through the Rust gateway under the model ID `A/inkling-a`.
 
 ## Single-shot vs. sandboxed execution consensus
 
