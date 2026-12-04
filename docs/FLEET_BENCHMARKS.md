@@ -150,4 +150,8 @@ The three-node sum-of-1-through-10 duel returned `55` twice. A and B agreed on t
 
 After quorum, the duel dropped its pending HTTP request to B. B's server log recorded cancellation of task 439 at `15:49:04.486 AEDT`, about half a second after quorum, and released its slot 1.69 seconds later. The slot held 144 tokens at release; that was the slot's token count, not a count of generated tokens or tokens saved.
 
-These checks establish connectivity and observed server-side cancellation for this run. Access from a fourth machine off the LAN, comparable Inkling benchmarks on B and C, and formal multi-node duel benchmarks are still pending.
+These checks establish connectivity and observed server-side cancellation for this run. Comparable Inkling benchmarks on B and C and formal multi-node duel benchmarks are still pending.
+
+### Off-LAN gateway smoke test
+
+A fourth macOS machine on a separate internet connection joined the tailnet and reached A's gateway at `https://omarchy13.tail4500ba.ts.net/v1`. Tailscale Serve terminated HTTPS and proxied to A's loopback listener. `/v1/models` listed A, B, and C. Streamed chat returned `OK.` from A and `OK` from B and C, with `finish_reason: stop` and a final `[DONE]` for each. Access with Tailscale disconnected on that client has not been tested.
