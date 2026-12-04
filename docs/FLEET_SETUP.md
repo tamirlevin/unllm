@@ -68,7 +68,7 @@ python3 scripts/test_qemu_boot.py gen --accel hvf --loader --ram 3G \
   --model models/qwen3-4b-q4_0.asmbin --expect-model Qwen3-4B
 ```
 
-If the macOS QEMU build cannot load it as one file, use the [split-loader workaround used on Node B](FLEET_BENCHMARKS.md#reproduce-on-node-b-hvf-with-a-split-loader).
+If the macOS QEMU build cannot load it as one file, set up `QEMU_BIN` with [Node B's split-loader wrapper](FLEET_BENCHMARKS.md#split-the-model-for-the-macos-loader) and rerun the smoke test.
 
 ## Check the fleet from Node A
 
