@@ -11,6 +11,7 @@ exported model (`models/qwen3-0.6b-q8_0.asmbin`) live inside QEMU HVF/KVM:
   5. Multi-core SMP determinism (1 vCPU vs N vCPUs exact output parity)
   6. CLI `ask --json` subprocess contract
 """
+import io
 import json
 import os
 import struct
@@ -19,6 +20,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import baremetal_ai as bai  # noqa: E402
@@ -28,6 +31,28 @@ REPO_ROOT = bai.find_repo_root()
 KERNEL_PATH = REPO_ROOT / "build" / "asm-llm-os.elf"
 MODEL_PATH = REPO_ROOT / "models" / "qwen3-0.6b-q8_0.asmbin"
 CLI_PATH = Path(__file__).resolve().parent / "baremetal_ai.py"
+
+
+class SerialFramingTests(unittest.TestCase):
+    def test_marker_text_and_escaped_control_bytes_stay_in_their_turn(self):
+        with patch.object(bai, "find_qemu_bin", return_value="unused"):
+            vm = bai.BareMetalSession(accel="tcg", smp=1)
+
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, "rb") as serial, os.fdopen(write_fd, "wb") as guest:
+            vm.proc = SimpleNamespace(stdin=io.BytesIO(), stdout=serial, poll=lambda: None)
+            guest.write(
+                b"Explain asm-llm> here\n"
+                b"Example: asm-llm> echo, then \x1d]^ and \x1d^ before the end.\n\x1e"
+                b"What is next?\nA fresh reply.\n\x1e"
+            )
+            guest.flush()
+
+            first = vm.ask("Explain asm-llm> here")
+            second = vm.ask("What is next?")
+
+        self.assertEqual(first.reply, "Example: asm-llm> echo, then \x1d^ and \x1e before the end.")
+        self.assertEqual(second.reply, "A fresh reply.")
 
 
 class BareMetalUseCaseTests(unittest.TestCase):
@@ -178,9 +203,12 @@ class BareMetalUseCaseTests(unittest.TestCase):
         self.assertGreater(fallback.decode_tok, 0)
 
         with bai.BareMetalSession(smp=self.smp, max_tokens=8) as vm:
-            repl = vm.ask('Reply with just OK. He said "it\'s fine" at C:\\tmp\\x.txt \\')
+            repl = vm.ask('Reply with just OK. He said "it\'s fine" at C:\\tmp\\x.txt \\ in asm-llm> here.')
+            next_turn = vm.ask("What is 2 + 2? Reply with just the number.")
         self.assertTrue(repl.reply.strip())
         self.assertGreater(repl.decode_tok, 0)
+        self.assertGreater(next_turn.decode_tok, 0)
+        self.assertGreater(next_turn.ctx_used, repl.ctx_used)
 
     def test_08_triage_cli_stdin_file_tasks(self):
         log_payload = self._triage_cli(

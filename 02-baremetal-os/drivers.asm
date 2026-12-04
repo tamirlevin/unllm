@@ -18,6 +18,7 @@ section .text
 
 global serial_init
 global serial_putc
+global serial_putc_raw
 global serial_try_getc
 global vga_clear
 global vga_set_color
@@ -38,6 +39,7 @@ global g_tsc_mhz
 
 extern g_boot_tsc
 extern g_smp_apic_base
+extern opt_serial_frames
 
 ; ============================================================================
 ; 1. COM1 Serial Driver (0x3F8, 115200 8N1)
@@ -71,10 +73,23 @@ serial_init:
     out     dx, al
     ret
 
-; void serial_putc(uint8 al) — preserves rdi, rsi, rdx? No, clobbers dx, r8b, al.
-; Actually let's follow clean reg discipline: input in dil OR al; provide serial_putc(al)
-; Wait: boot.asm calls `mov al, 10; call serial_putc`, so take byte in AL and preserve rdi/rsi/rcx!
+; void serial_putc(uint8 al) — clobbers dx, r8b, al.
 serial_putc:
+    cmp     al, SERIAL_FRAME_ESCAPE
+    je      .escape
+    cmp     al, SERIAL_FRAME_END
+    jne     serial_putc_raw
+.escape:
+    cmp     dword [rel opt_serial_frames], 0
+    je      serial_putc_raw
+    push    rax
+    mov     al, SERIAL_FRAME_ESCAPE
+    call    serial_putc_raw
+    pop     rax
+    xor     al, 0x40
+
+; Send an unescaped byte, including the REPL's frame terminator.
+serial_putc_raw:
     mov     r8b, al
     mov     dx, COM1_LSR
 .wait:

@@ -42,6 +42,9 @@ BOOT_TTFT_RE = re.compile(
 )
 CTX_RESET_RE = re.compile(r"\[chat\] context full")
 
+# Framed REPL output escapes 0x1d and 0x1e as 0x1d followed by the byte XOR 0x40.
+SERIAL_FRAME_END = b"\x1e"
+
 MAP_SUMMARY_PROMPT = (
     "Summarize the key facts from the context above in 2-3 concise sentences. "
     "Preserve exact names, numbers, and marker values verbatim."
@@ -302,7 +305,10 @@ class BareMetalSession:
             if not Path(p).is_file():
                 raise FileNotFoundError(f"Missing required artifact: {p}")
         loader_args, loader_extra = model_loader_args(self.model, self.repo_root)
-        cmdline = f"max_tokens={self.max_tokens} ctx={self.ctx} think={1 if self.think else 0}{loader_extra}"
+        cmdline = (
+            f"serial_frames=1 max_tokens={self.max_tokens} ctx={self.ctx} "
+            f"think={1 if self.think else 0}{loader_extra}"
+        )
         cmd = [
             self.qemu_bin,
             *accel_flags(self.accel),
@@ -323,7 +329,7 @@ class BareMetalSession:
         self._buf = b""
         self._dirty = False
         try:
-            banner_bytes = self._read_until(b"asm-llm> ")
+            banner_bytes = self._read_frame(boot=True)
         except BaseException:
             # Never leak a wedged QEMU process when boot/handshake fails.
             self._terminate()
@@ -344,26 +350,28 @@ class BareMetalSession:
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         self.close()
 
-    def _read_until(self, marker: bytes) -> bytes:
+    def _read_frame(self, *, boot: bool = False) -> bytes:
         assert self.proc is not None and self.proc.stdout is not None
         deadline = time.monotonic() + self.timeout
-        while marker not in self._buf:
+        while SERIAL_FRAME_END not in self._buf:
+            if boot and self._buf.endswith(b"\nasm-llm> "):
+                raise RuntimeError("Guest does not support framed serial output; rebuild with `make os`")
             rem = deadline - time.monotonic()
             if rem <= 0:
                 self._dirty = True
                 tail = self._buf[-600:].decode("utf-8", errors="replace")
-                raise TimeoutError(f"Timed out waiting for {marker!r}; tail:\n{tail}")
+                raise TimeoutError(f"Timed out waiting for a serial frame; tail:\n{tail}")
             r, _, _ = select.select([self.proc.stdout], [], [], min(rem, 0.25))
             if r:
                 chunk = os.read(self.proc.stdout.fileno(), 65536)
                 if not chunk:
                     break
                 self._buf += chunk
-        if marker in self._buf:
-            head, self._buf = self._buf.split(marker, 1)
-            return head
+        if SERIAL_FRAME_END in self._buf:
+            head, self._buf = self._buf.split(SERIAL_FRAME_END, 1)
+            return head.replace(b"\x1d^", SERIAL_FRAME_END).replace(b"\x1d]", b"\x1d")
         self._dirty = True
-        raise EOFError(f"QEMU closed its output before {marker!r}")
+        raise EOFError("QEMU closed its output before the end of the serial frame")
 
     def _send_raw_command(self, line: str) -> str:
         if self._dirty:
@@ -373,7 +381,7 @@ class BareMetalSession:
         try:
             self.proc.stdin.write((line + "\n").encode("utf-8"))
             self.proc.stdin.flush()
-            raw = self._read_until(b"asm-llm> ")
+            raw = self._read_frame()
         except (EOFError, OSError):
             self._dirty = True
             self._terminate()

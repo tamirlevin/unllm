@@ -27,6 +27,7 @@ extern g_smp_online_cpus
 
 extern serial_init
 extern serial_putc
+extern serial_putc_raw
 extern vga_clear
 extern vga_set_color
 extern console_write
@@ -61,6 +62,7 @@ extern write_hex64_raw
 section .text
 
 global kernel_main
+global opt_serial_frames
 
 ; ============================================================================
 ; void kernel_main(void)
@@ -250,11 +252,18 @@ kernel_main:
     call    write_cstr
 
 .repl_loop:
+    cmp     dword [rel opt_serial_frames], 0
+    jne     .frame_ready
     mov     dil, VGA_ATTR_GREEN
     call    vga_set_color
     mov     edi, 1
     lea     rsi, [rel msg_repl_prompt]
     call    write_cstr
+    jmp     .read_line
+.frame_ready:
+    mov     al, SERIAL_FRAME_END
+    call    serial_putc_raw
+.read_line:
     mov     dil, VGA_ATTR_WHITE
     call    vga_set_color
 
@@ -1194,7 +1203,7 @@ read_cpu_brand:
 ; Supports:
 ;   prompt="text with spaces" (or prompt='...' or prompt=singleword)
 ;   max_tokens=N, ctx=N, threads=N, think=0|1, raw=0|1, shutdown=0|1,
-;   print_tokens=0|1, temp=F, topp=F, seed=N,
+;   print_tokens=0|1, temp=F, topp=F, seed=N, serial_frames=0|1,
 ;   model_addr=N, model_size=N (decimal; override module for models >2 GiB)
 ; ============================================================================
 parse_cmdline:
@@ -1455,10 +1464,21 @@ parse_cmdline:
     lea     rsi, [rel key_model_size]
     call    str_eq
     test    eax, eax
-    jz      .tok_lp
+    jz      .chk_serial_frames
     lea     rdi, [rel cmd_val_buf]
     call    parse_u64
     mov     [rel opt_model_size], rax
+    jmp     .tok_lp
+
+.chk_serial_frames:
+    lea     rdi, [rel cmd_key_buf]
+    lea     rsi, [rel key_serial_frames]
+    call    str_eq
+    test    eax, eax
+    jz      .tok_lp
+    lea     rdi, [rel cmd_val_buf]
+    call    parse_u64
+    mov     [rel opt_serial_frames], eax
     jmp     .tok_lp
 
 .done:
@@ -1551,6 +1571,7 @@ key_seed:         db "seed", 0
 key_single_turn:  db "single_turn", 0
 key_model_addr:   db "model_addr", 0
 key_model_size:   db "model_size", 0
+key_serial_frames: db "serial_frames", 0
 
 msg_err_avx2:   db "[FATAL] CPU lacks AVX2+FMA+XSAVE (use QEMU -cpu host)", 10, 0
 msg_err_mb:     db "[FATAL] Invalid Multiboot 1 magic", 10, 0
@@ -1586,6 +1607,7 @@ opt_shutdown:     resd 1
 opt_print_toks:   resd 1
 opt_has_prompt:   resd 1
 cur_show_ttft:    resd 1
+opt_serial_frames: resd 1
 
 tm_boot_ready:    resq 1
 tm_prefill_start: resq 1

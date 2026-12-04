@@ -32,6 +32,10 @@
 %define COM1_MCR            0x3FC
 %define COM1_LSR            0x3FD
 
+; Framed serial mode escapes these two payload bytes as ESCAPE, byte XOR 0x40.
+%define SERIAL_FRAME_ESCAPE 0x1D
+%define SERIAL_FRAME_END    0x1E
+
 ; --- VGA Text Mode (80x25 @ 0xB8000) ---
 %define VGA_MEM             0x000B8000
 %define VGA_COLS            80
