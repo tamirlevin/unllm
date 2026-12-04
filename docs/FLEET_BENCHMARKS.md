@@ -116,7 +116,7 @@ Repeat with B and C online, `UNLLM_NODE_B_URL` and `UNLLM_NODE_C_URL` set, and `
 
 ### Three-node bring-up smoke tests
 
-On December 4, 2026, A's gateway listened on `127.0.0.1:18080`. It launched the local KVM guest on demand and proxied B and C over Tailscale to their `llama-server` listeners on port 8080. A's OpenCode MCP integration is a separate local stdio path to a persistent QEMU guest.
+On December 4, 2026, A's gateway listened on `127.0.0.1:18080`. It launched the local KVM guest on demand and proxied B (`100.119.227.1:8080`) and C (`100.113.17.10:8080`) over Tailscale. Both remote `llama-server` instances served Inkling on CPU with `--reasoning-effort none`. C also confirmed direct Tailscale reachability to A and B. A's OpenCode MCP integration is a separate local stdio path to a persistent QEMU guest.
 
 | Gateway model ID | Verified from A |
 | --- | --- |
@@ -124,4 +124,8 @@ On December 4, 2026, A's gateway listened on `127.0.0.1:18080`. It launched the 
 | `B/models/Inkling-2-Mini-UD-IQ4_XS.gguf` | Direct and proxied chat returned `OK`; the proxied stream ended with `[DONE]`. |
 | `C/Inkling-2-Mini-UD-IQ2_XXS` | Proxied chat returned `OK`; the duel's Python prompt later returned valid Python with `finish_reason: stop`. |
 
-The three-node sum-of-1-through-10 duel returned `55` twice. A and B agreed on the first run; C's script failed validation after one repair. After C restarted with `--reasoning-effort none`, A and C agreed on the rerun in 49.29 s (single shot: 12.20 s). B had no reported vote in that rerun; the client drops pending candidates after two matching votes. These are functional checks. Remote slot release after cancellation and access from a fourth machine off the LAN have not been verified.
+The three-node sum-of-1-through-10 duel returned `55` twice. A and B agreed on the first run; C's script failed validation after one repair. After C restarted with `--reasoning-effort none`, A and C agreed on the rerun in 49.29 s (single shot: 12.20 s).
+
+After quorum, the duel dropped its pending HTTP request to B. B's server log recorded cancellation of task 439 at `15:49:04.486 AEDT`, about half a second after quorum, and released its slot 1.69 seconds later. The slot held 144 tokens at release; that was the slot's token count, not a count of generated tokens or tokens saved.
+
+These checks establish connectivity and observed server-side cancellation for this run. Access from a fourth machine off the LAN, comparable Inkling benchmarks on B and C, and formal multi-node duel benchmarks are still pending.
