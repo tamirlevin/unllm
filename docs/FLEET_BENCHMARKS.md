@@ -1,32 +1,75 @@
 # Fleet benchmark record
 
-Local measurements from December 4, 2026, using `unllm` commit `83bb2ad`. Node A reported an Intel Core i7-4771 at 3.50 GHz (4 cores / 8 threads), 32 GB RAM, and QEMU 11.1.2. Nodes B and C were offline; follow [Fleet setup](FLEET_SETUP.md) before running their comparisons.
+Node A's measurements are from December 4, 2026, using `unllm` commit `83bb2ad`. Node A reported an Intel Core i7-4771 at 3.50 GHz (4 cores / 8 threads), 32 GB RAM, and QEMU 11.1.2. Node B's HVF measurements were added after bring-up. See [Fleet setup](FLEET_SETUP.md) for the host prerequisites.
 
 ## Qwen3-4B Q4_0: KVM vs. HVF
 
-The guest ELF is 26,716 bytes. Each run starts a new 4-vCPU guest with 3 GiB RAM and 2,048 context slots. The guest prefilled 31 tokens and generated 64 tokens in every run.
+Node A's measured guest ELF is 26,716 bytes. Each run on A and B starts a new 4-vCPU guest with 3 GiB RAM and 2,048 context slots. The same prompt prefilled 31 tokens and generated exactly 64 tokens in every run.
 
 | Node / accelerator | Run | Guest boot (ms) | Boot to first token (s) | Prefill (tok/s) | Decode (tok/s) | Host wall (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | A / KVM | 1 | 85.49 | 3.55 | 9.00 | 8.01 | 13.15 |
 | A / KVM | 2 | 89.96 | 3.75 | 8.53 | 8.27 | 13.10 |
 | A / KVM | 3 | 86.20 | 3.59 | 8.89 | 8.13 | 13.08 |
-| B / HVF | — | — | — | — | — | — |
+| A / KVM | Median | 86.20 | 3.59 | 8.89 | 8.13 | 13.10 |
+| B / HVF | 1 | 647.76 | 3.92 | 9.51 | 10.50 | 12.69 |
+| B / HVF | 2 | 642.37 | 3.95 | 9.42 | 10.55 | 12.71 |
+| B / HVF | 3 | 642.44 | 3.93 | 9.48 | 10.45 | 12.89 |
+| B / HVF | Median | 642.44 | 3.93 | 9.48 | 10.50 | 12.71 |
 
-Median on A: **8.13 generated tokens/s**. Boot and first-token timing come from the guest; host wall time also includes starting QEMU and loading the model.
+B's median decode rate was **10.50 tok/s**, **29% higher** than A's **8.13 tok/s**. B took **0.34 s longer** to reach the first token and finished **0.39 s sooner** overall. Boot and first-token timings come from the guest; host wall time also includes starting QEMU and loading the model. The two configurations differ in CPU, QEMU version, and model-loader path as well as hypervisor.
+
+### Reproduce on Node A (KVM)
 
 ```sh
 make os
-accel=kvm  # use hvf on B
 for run in 1 2 3; do
   python3 02-baremetal-os/usecase/baremetal_ai.py ask --json \
-    --accel "$accel" --model models/qwen3-4b-q4_0.asmbin --ram 3G \
+    --accel kvm --model models/qwen3-4b-q4_0.asmbin --ram 3G \
     --smp 4 --ctx 2048 --max-tokens 64 \
     'List the numbers from 1 to 100 in increasing order, separated by commas.'
 done
 ```
 
 4B `.asmbin` SHA-256: `47c8e53c1ca29cafb67cb15e2b252ce5273617bd70866edfde73d78574b992c0`.
+
+### Reproduce on Node B (HVF with a split loader)
+
+Use standalone `qemu-system-x86_64` with HVF (B reported QEMU 11.1.4 during bring-up) and the guest ELF from the benchmark revision. B loaded the 4B model in two pieces and verified that their concatenation matched the checksum above. The recipe below uses a 1.5 GiB first piece so both files are below 2 GiB. The first piece starts at guest address `0x10000000`; the second starts immediately after it. Pass only the 4 KiB Multiboot stub to `-initrd` and give the guest the full model size.
+
+From a Bash shell at the repo root, after `make os` or copying the same-revision ELF:
+
+```bash
+(
+  set -e
+  model=models/qwen3-4b-q4_0.asmbin
+  parts=build/hvf-loader
+  mkdir -p "$parts"
+  split -b 1610612736 "$model" "$parts/model-"
+  head -c 4096 "$model" > "$parts/stub.bin"
+  checksum=$(cat "$parts/model-aa" "$parts/model-ab" | shasum -a 256)
+  if [ "${checksum%% *}" != 47c8e53c1ca29cafb67cb15e2b252ce5273617bd70866edfde73d78574b992c0 ]; then
+    printf '%s\n' 'Split model checksum mismatch' >&2
+    exit 1
+  fi
+
+  base=$((0x10000000))
+  second=$((base + $(wc -c < "$parts/model-aa")))
+  size=$(( $(wc -c < "$model") ))
+  prompt='List the numbers from 1 to 100 in increasing order, separated by commas.'
+  for run in 1 2 3; do
+    printf 'B / HVF run %s\n' "$run"
+    time -p "${QEMU_BIN:-qemu-system-x86_64}" -accel hvf -cpu host -m 3G -smp 4 \
+      -kernel build/asm-llm-os.elf -initrd "$parts/stub.bin" \
+      -device "loader,file=$parts/model-aa,addr=$base,force-raw=on" \
+      -device "loader,file=$parts/model-ab,addr=$second,force-raw=on" \
+      -append "prompt=\"$prompt\" max_tokens=64 ctx=2048 think=0 shutdown=1 model_addr=$base model_size=$size" \
+      -display none -serial stdio -monitor none
+  done
+)
+```
+
+Read boot, first-token, and throughput numbers from the guest serial output and host wall time from `time -p`'s `real` line. The split and checksum are done once, outside the timed runs.
 
 ## Inkling-2-Mini
 
@@ -70,3 +113,15 @@ target/release/unllm duel --branches 2 \
 0.6B `.asmbin` SHA-256: `14dc92c18dfd4182be6627558f716b9e7c5ebf9bc657b0ff700304e5a6502796`.
 
 Repeat with B and C online, `UNLLM_NODE_B_URL` and `UNLLM_NODE_C_URL` set, and `--branches 3` to include all three machines. Record the nodes and model IDs shown in the duel, compare answers against known outputs, and report disagreement as a separate outcome.
+
+### Three-node bring-up smoke tests
+
+On December 4, 2026, A's gateway listened on `127.0.0.1:18080`. It launched the local KVM guest on demand and proxied B and C over Tailscale to their `llama-server` listeners on port 8080. A's OpenCode MCP integration is a separate local stdio path to a persistent QEMU guest.
+
+| Gateway model ID | Verified from A |
+| --- | --- |
+| `A/baremetal-4b` | Local chat completion returned `4` for `2 + 2`. |
+| `B/models/Inkling-2-Mini-UD-IQ4_XS.gguf` | Direct and proxied chat returned `OK`; the proxied stream ended with `[DONE]`. |
+| `C/Inkling-2-Mini-UD-IQ2_XXS` | Proxied chat returned `OK`; the duel's Python prompt later returned valid Python with `finish_reason: stop`. |
+
+The three-node sum-of-1-through-10 duel returned `55` twice. A and B agreed on the first run; C's script failed validation after one repair. After C restarted with `--reasoning-effort none`, A and C agreed on the rerun in 49.29 s (single shot: 12.20 s). B had no reported vote in that rerun; the client drops pending candidates after two matching votes. These are functional checks. Remote slot release after cancellation and access from a fourth machine off the LAN have not been verified.

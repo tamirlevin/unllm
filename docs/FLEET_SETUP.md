@@ -37,10 +37,10 @@ The 2019 Intel iMac is Node A. The 2020 Intel macOS iMac is Node B; the 2021 M1 
    ```sh
    llama-server --host REPLACE_WITH_TAILNET_IPV4 --port 8080 \
      --model "models/Inkling-2-Mini-$quant.gguf" --ctx-size 4096 \
-     --reasoning-budget 0
+      --reasoning-effort none
    ```
 
-   Keep this listener on the tailnet IP and restrict who can reach port 8080 using your tailnet policy. Remove `--reasoning-budget 0` after the smoke test if you want reasoning enabled. From Node A, verify both `/v1/models` and a small completion:
+   Add `--gpu-layers 0` on B for the CPU smoke test. Keep this listener on the tailnet IP and restrict who can reach port 8080 using your tailnet policy. `--reasoning-effort none` passed on B and C; `--reasoning-budget 0` produced repeated control tokens on B. From Node A, verify both `/v1/models` and a small completion:
 
    ```sh
    url=http://REPLACE_WITH_TAILNET_NAME:8080/v1
@@ -61,12 +61,14 @@ python3 scripts/test_qemu_boot.py gen --accel hvf \
   --model models/qwen3-0.6b-q8_0.asmbin --expect-model Qwen3-0.6B
 ```
 
-For the 4B guest, the model is too large for QEMU `-initrd`; use the harness's generic loader:
+For the 4B guest, the model is too large for QEMU `-initrd`; try the harness's generic loader:
 
 ```sh
 python3 scripts/test_qemu_boot.py gen --accel hvf --loader --ram 3G \
   --model models/qwen3-4b-q4_0.asmbin --expect-model Qwen3-4B
 ```
+
+If the macOS QEMU build cannot load it as one file, use the [split-loader workaround used on Node B](FLEET_BENCHMARKS.md#reproduce-on-node-b-hvf-with-a-split-loader).
 
 ## Check the fleet from Node A
 
